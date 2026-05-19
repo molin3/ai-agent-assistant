@@ -21,11 +21,13 @@ logging.basicConfig(
 )
 logger = logging.getLogger("ai-agent")
 
+ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+
 app = FastAPI(title="AI Agent Assistant")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[o.strip() for o in ALLOWED_ORIGINS.split(",") if o.strip()],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -94,7 +96,7 @@ def configure(req: ConfigRequest):
         return {"status": "ok"}
     except Exception as e:
         logger.error(f"Config failed: {e}")
-        raise HTTPException(500, str(e))
+        raise HTTPException(500, "Failed to configure agent")
 
 
 @app.post("/api/chat")
@@ -122,7 +124,7 @@ def chat(req: ChatRequest, request: Request):
             yield "data: [DONE]\n\n"
         except Exception as e:
             logger.error(f"Agent error: {e}")
-            yield f"data: {json.dumps({'type': 'error', 'content': str(e)}, ensure_ascii=False)}\n\n"
+            yield f"data: {json.dumps({'type': 'error', 'content': 'An error occurred while processing your request'}, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(generate(), media_type="text/event-stream")
 
@@ -139,4 +141,6 @@ def health():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    host = os.getenv("HOST", "127.0.0.1")
+    port = int(os.getenv("PORT", "8000"))
+    uvicorn.run(app, host=host, port=port)
